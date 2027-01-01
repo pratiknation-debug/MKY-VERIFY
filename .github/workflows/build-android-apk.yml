@@ -1,0 +1,57 @@
+name: Build Android APK (Capacitor)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Locate app directory
+        run: |
+          if [ -f "package.json" ]; then
+            echo "APP_DIR=." >> $GITHUB_ENV
+          elif [ -f "gpy_blit_avr_app/package.json" ]; then
+            echo "APP_DIR=gpy_blit_avr_app" >> $GITHUB_ENV
+          else
+            echo "ERROR: package.json not found!"
+            ls -la
+            exit 1
+          fi
+
+      - name: Install dependencies & sync Capacitor
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          npm install
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: ${{ env.APP_DIR }}/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GPY-BLIT-AVR-Android-APK
+          path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
